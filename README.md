@@ -35,7 +35,7 @@ Etant donné la taille importante que peuvent avoir les zones de mise à jour, i
 
 Les paramètres de configuration permettent un réglage fin du comportement des algorithmes. Il est possible de définir un paramètrage différent pour chaque thème.
 
-On trouve dans le [dossier de configuration](https://github.com/openmapsforeurope2/area_matching/tree/main/config) les fichiers suivants :
+On trouve dans le [dossier de configuration](https://github.com/openmapsforeurope2/up_area_tools/tree/main/config) les fichiers suivants :
 - epg_parameters.ini : regroupe des paramètres de base issus de la bibliothèque libepg qui constitue le socle de développement l'outil. Ce fichier est aussi le fichier chapeau qui pointe vers les autres fichiers de configurations.
 - db_conf.ini : informations de connexion à la base de données.
 - theme_parameters.ini : configuration des paramètres spécifiques à l'application.

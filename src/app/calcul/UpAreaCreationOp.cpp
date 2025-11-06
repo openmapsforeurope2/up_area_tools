@@ -158,6 +158,7 @@ namespace app
                 ign::data::Variant const& idRef = fCd.getAttribute(idRefName);
                 ign::data::Variant const& idUp = fCd.getAttribute(idUpName);
                 ign::data::Variant const& matchingAttrMatch = fCd.getAttribute(matchingAttrMatchName);
+                /// DETECTION CHANGEMENT GEOMETRIQUE ??
 
                 if (idRef.isNull()) sIdUp.insert(idUp.toString());
                 else if (idUp.isNull()) sIdRef.insert(idRef.toString());
