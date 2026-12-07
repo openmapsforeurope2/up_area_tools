@@ -50,14 +50,13 @@ Paramètres communs à toutes les opérations :
 * c [obligatoire] : chemin vers le fichier de configuration
 * T [obligatoire] : thème (doit être parmi les valeurs : tn, hy, au, ib)
 * op [obligatoire] : opération (doit être parmi les valeurs : create, extract)
-* f [obligatoire] : feature à traiter
-* cc [obligatoire] : code pays simple
+* t [obligatoire] : feature à traiter
+* arguments libres [obligatoire] : code pays
 
 Paramètres spécifiques à l'opération 'extract' :
 
 * ncc [optionnel] : code pays voisin
-* from [obligatoire] : thème source (doit être parmi les valeurs : prod, ref, up, work)
-* to [obligatoire] : thème cible (doit être parmi les valeurs : prod, ref, up, work)
+* ref [optionnel] : indique si on extrait depuis la table de référence
 * no_reset [optionnel] : indique si la table cible doit être vidée ou non avant de réaliser l'extraction
 * without_ids [optionnel] : indique si les identifiants des objets extraits doivent être enregistrés dans la table des identifiants
 
@@ -65,15 +64,15 @@ Paramètres spécifiques à l'opération 'extract' :
 
 Exemple d'appel pour lancer la génération des zones de mise à jour pour une classe d'objet (road_link) pour un pays (luxembourg) :
 ~~~
-bin/up_area_tools --c path/to/config/epg_parmaters.ini --op create --T tn --f road_link --cc lu
+bin/up_area_tools --c path/to/config/epg_parmaters.ini --op create --T tn --t road_link lu
 ~~~
 
-Exemple d'appel pour lancer l'extraction des données depuis la table de mise à jour vers la table de travail :
+Exemple d'appel pour lancer l'extraction des données depuis la table de référence vers la table de travail :
 ~~~
-bin/up_area_tools --c path/to/config/epg_parmaters.ini --op extract --T tn --f road_link --cc lu --from up --without_ids 
+bin/up_area_tools --c path/to/config/epg_parmaters.ini --op extract --T tn --t road_link --ref --without_ids lu
 ~~~
 
 Exemple d'appel pour lancer l'extraction des données de deux pays (Belgique et Luxembourg) autour de leur frontière commune :
 ~~~
-bin/up_area_tools --c path/to/config/epg_parmaters.ini --op extract --T tn --f road_link --cc lu --from up --ncc be
+bin/up_area_tools --c path/to/config/epg_parmaters.ini --op extract --T tn --t road_link --ncc be lu
 ~~~

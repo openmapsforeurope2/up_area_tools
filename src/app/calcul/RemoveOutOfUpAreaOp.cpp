@@ -15,6 +15,7 @@
 #include <epg/tools/TimeTools.h>
 #include <epg/tools/FilterTools.h>
 #include <epg/tools/geometry/PolygonSplitter.h>
+#include <ome2/feature/sql/NotDestroyedTools.h>
 
 
 namespace app
@@ -113,12 +114,12 @@ namespace app
             //--
             ign::feature::FeatureFilter areaFilter(countryCodeName+"='"+_countryCode+"'");
 
-            int nAreas = epg::sql::tools::numFeatures(*_fsUpArea, areaFilter);
+            size_t nAreas = ome2::feature::sql::NotDestroyedTools::NumFeatures(*_fsUpArea, areaFilter);
             boost::progress_display display1(nAreas, std::cout, "[ recording features in update areas % complete ]\n");
 
             std::set<std::string> sInUpArea;
             
-            ign::feature::FeatureIteratorPtr itArea = _fsUpArea->getFeatures(areaFilter);
+            ign::feature::FeatureIteratorPtr itArea = ome2::feature::sql::NotDestroyedTools::GetFeatures(*_fsUpArea, areaFilter);
             while (itArea->hasNext())
             {
                 ++display1;
@@ -126,7 +127,8 @@ namespace app
                 ign::feature::Feature const& fArea = itArea->next();
                 ign::geometry::MultiPolygon const& mp = fArea.getGeometry().asMultiPolygon();
 
-                for (size_t i = 0 ; i < mp.numGeometries() ; ++i) {
+                for (size_t i = 0 ; i < mp.numGeometries() ; ++i)
+                {
                     ign::geometry::Polygon const& poly = mp.polygonN(i);
                     ign::geometry::Envelope bbox = poly.getEnvelope();
 
@@ -136,14 +138,16 @@ namespace app
                     } else {
                         epg::tools::geometry::PolygonSplitter splitter(poly);
 
-                        double currentX = bbox.xmin()+bboxThreshold;
-                        while( currentX < bbox.xmax()) {
+                        double currentX = bbox.xmin() + bboxThreshold;
+                        while( currentX < bbox.xmax())
+                        {
                             splitter.addCuttingGeometry(ign::geometry::LineString(ign::geometry::Point(currentX, bbox.ymin()), ign::geometry::Point(currentX, bbox.ymax())));
                             currentX += bboxThreshold;
                         }
 
-                        double currentY = bbox.ymin()+bboxThreshold;
-                        while( currentY < bbox.ymax()) {
+                        double currentY = bbox.ymin() + bboxThreshold;
+                        while( currentY < bbox.ymax())
+                        {
                             splitter.addCuttingGeometry(ign::geometry::LineString(ign::geometry::Point(bbox.xmin(), currentY), ign::geometry::Point(bbox.xmax(), currentY)));
                             currentY += bboxThreshold;
                         }
@@ -151,9 +155,10 @@ namespace app
                         splitter.split(vPoly);
                     }
 
-                    for (size_t j = 0 ; j < vPoly.size() ; ++j) {
+                    for (size_t j = 0 ; j < vPoly.size() ; ++j)
+                    {
                         ign::feature::FeatureFilter filter("ST_INTERSECTS("+geomName+", ST_SetSRID(ST_GeomFromText('"+ vPoly[j].toString() +"'),3035))");
-                        ign::feature::FeatureIteratorPtr itFeat = _fsFeature->getFeatures(filter);
+                        ign::feature::FeatureIteratorPtr itFeat = ome2::feature::sql::NotDestroyedTools::GetFeatures(*_fsFeature, filter);
                         while (itFeat->hasNext())
                         {
                             ign::feature::Feature feat = itFeat->next();
@@ -170,7 +175,7 @@ namespace app
 
             std::set<std::string> sOutOfUpArea;
 
-            ign::feature::FeatureIteratorPtr itFeat = _fsFeature->getFeatures(featFilter);
+            ign::feature::FeatureIteratorPtr itFeat = ome2::feature::sql::NotDestroyedTools::GetFeatures(*_fsFeature, featFilter);
             while (itFeat->hasNext())
             {
                 ign::feature::Feature feat = itFeat->next();
@@ -181,7 +186,8 @@ namespace app
             }
 
             boost::progress_display display2(sOutOfUpArea.size(), std::cout, "[ removing features out of update areas % complete ]\n");
-            for ( std::set<std::string>::const_iterator sit = sOutOfUpArea.begin() ; sit != sOutOfUpArea.end() ; sit++ ) {
+            for ( std::set<std::string>::const_iterator sit = sOutOfUpArea.begin() ; sit != sOutOfUpArea.end() ; sit++ )
+            {
                 ++display2;
                 _fsFeature->deleteFeature(*sit);
             }

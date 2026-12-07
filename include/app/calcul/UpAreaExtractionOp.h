@@ -1,8 +1,6 @@
 #ifndef _APP_CALCUL_UPAREAEXTRACTIONOP_H_
 #define _APP_CALCUL_UPAREAEXTRACTIONOP_H_
 
-//APP
-#include <app/detail/schema.h>
 
 //SOCLE
 #include <ign/feature/sql/FeatureStorePostgis.h>
@@ -24,16 +22,12 @@ namespace calcul{
         /// @param featureName Nom de la classe d'objet à traiter
         /// @param countryCode Code pays simple
         /// @param neighborCountryCode Code pays voisin (optionnel: renseigner une chaîne vide si on ne souhaite pas extraire le pays voisin)
-        /// @param sourceSchema Schéma source (les valeurs possibles sont : PROD, UP, REF, WORK)
-        /// @param targetSchema Schéma cible (les valeurs possibles sont : PROD, UP, REF, WORK)
         /// @param reset Suppression des enregistrements contenus dans la table cible avant extraction
         /// @param verbose Mode verbeux
         UpAreaExtractionOp(
 			std::string const& featureName,
             std::string const& countryCode,
 			std::string const& neighborCountryCode,
-            detail::SCHEMA sourceSchema,
-			detail::SCHEMA targetSchema,
             bool reset,
             bool verbose = false
         );
@@ -45,8 +39,6 @@ namespace calcul{
 		/// @param featureName Nom de la classe d'objet à traiter
 		/// @param countryCode Code pays simple
 		/// @param neighborCountryCode Code pays voisin (optionnel: renseigner une chaîne vide si on ne souhaite pas extraire le pays voisin)
-		/// @param sourceSchema Schéma source (les valeurs possibles sont : PROD, UP, REF, WORK)
-        /// @param targetSchema Schéma cible (les valeurs possibles sont : PROD, UP, REF, WORK)
 		/// @param withIds Indique si l'on souhaite enregistrer les indentifiants des objects extraits dans la table des identifiants
 		/// (ne pas enregistrer les identifiants dans la table des identifiants permet que les objets extraits soit considérés comme 
 		/// des créations par l'outil d'intégration - cf. projet data-tools)
@@ -56,8 +48,6 @@ namespace calcul{
 			std::string const& featureName,
 			std::string const& countryCode,
 			std::string const& neighborCountryCode,
-            detail::SCHEMA sourceSchema,
-			detail::SCHEMA targetSchema,
             bool withIds,
             bool reset,
 			bool verbose = false
@@ -91,11 +81,7 @@ namespace calcul{
 	private:
 
 		//--
-		void _init(
-			detail::SCHEMA sourceSchema,
-			detail::SCHEMA targetSchema,
-			bool reset
-		);
+		void _init(bool reset);
 
 		//--
 		void _compute(bool withIds);

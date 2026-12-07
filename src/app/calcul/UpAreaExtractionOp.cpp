@@ -14,6 +14,7 @@
 #include <epg/tools/TimeTools.h>
 #include <epg/tools/FilterTools.h>
 #include <epg/tools/geometry/PolygonSplitter.h>
+#include <ome2/feature/sql/NotDestroyedTools.h>
 
 
 namespace app
@@ -27,8 +28,6 @@ namespace app
             std::string const& featureName,
             std::string const& countryCode,
 			std::string const& neighborCountryCode,
-            detail::SCHEMA sourceSchema,
-			detail::SCHEMA targetSchema,
             bool reset,
             bool verbose
         ) : 
@@ -37,7 +36,7 @@ namespace app
             _neighborCountryCode(neighborCountryCode),
             _verbose(verbose)
         {
-            _init(sourceSchema, targetSchema, reset);
+            _init(reset);
         }
 
         ///
@@ -56,8 +55,6 @@ namespace app
             std::string const& featureName,
 			std::string const& countryCode,
 			std::string const& neighborCountryCode,
-            detail::SCHEMA sourceSchema,
-			detail::SCHEMA targetSchema,
             bool withIds,
             bool reset,
 			bool verbose
@@ -66,8 +63,6 @@ namespace app
                 featureName,
                 countryCode,
                 neighborCountryCode,
-                sourceSchema,
-                targetSchema,
                 reset,
                 verbose
             );
@@ -78,8 +73,6 @@ namespace app
         ///
         ///
         void UpAreaExtractionOp::_init(
-            detail::SCHEMA sourceSchema,
-			detail::SCHEMA targetSchema,
             bool reset
         ) {
             //--
@@ -102,8 +95,8 @@ namespace app
             
             // app parameters
             params::ThemeParameters *themeParameters = params::ThemeParametersS::getInstance();
-            std::string sourceTableName = _featureName + detail::getSuffix(sourceSchema);
-            std::string targetTableName = _featureName + detail::getSuffix(targetSchema);
+            std::string sourceTableName = _featureName +themeParameters->getValue(TABLE_SOURCE_SUFFIX).toString();
+            std::string targetTableName = _featureName + themeParameters->getValue(TABLE_WK_SUFFIX).toString();
             std::string upAreaTableName = _featureName + themeParameters->getValue(TABLE_UP_AREA_SUFFIX).toString();
             std::string targetIdsTableName = _featureName + themeParameters->getValue(TABLE_WK_IDS_SUFFIX).toString();
 
@@ -113,7 +106,8 @@ namespace app
                 context->getDataBaseManager().getConnection()->update(ss.str());
             }
 
-            if (reset) {
+            if (reset)
+            {
                 std::ostringstream ss;
                 ss << "DELETE FROM " << targetIdsTableName << " ;";
                 context->getDataBaseManager().getConnection()->update(ss.str());
@@ -125,7 +119,8 @@ namespace app
             _fsUpArea = context->getDataBaseManager().getFeatureStore(upAreaTableName, idName, geomName);
 
             //--
-            if (!reset) {
+            if (!reset)
+            {
                 std::ostringstream ss;
                 ss << "SELECT " << idName << " FROM " << targetIdsTableName << " ;";
                 ign::sql::SqlResultSetPtr result = context->getDataBaseManager().getConnection()->query( ss.str() );
@@ -167,7 +162,7 @@ namespace app
             if (_neighborCountryCode != "")
                 epg::tools::FilterTools::addAndConditions(areaFilter, borderCodeName+"='"+_countryCode+"' OR "+borderCodeName+" LIKE '%"+_neighborCountryCode+"%'");
 
-            int nAreas = epg::sql::tools::numFeatures(*_fsUpArea, areaFilter);
+            size_t nAreas = ome2::feature::sql::NotDestroyedTools::NumFeatures(*_fsUpArea, areaFilter);
             boost::progress_display display(nAreas, std::cout, "[ extracting % complete ]\n");
 
             //--
@@ -181,7 +176,7 @@ namespace app
             std::string const countryCodeContition = ssCondition.str();
 
             //--
-            ign::feature::FeatureIteratorPtr itArea = _fsUpArea->getFeatures(areaFilter);
+            ign::feature::FeatureIteratorPtr itArea = ome2::feature::sql::NotDestroyedTools::GetFeatures(*_fsUpArea, areaFilter);
             while (itArea->hasNext())
             {
                 ++display;
@@ -189,7 +184,8 @@ namespace app
                 ign::feature::Feature const& fArea = itArea->next();
                 ign::geometry::MultiPolygon const& mp = fArea.getGeometry().asMultiPolygon();
 
-                for (size_t i = 0 ; i < mp.numGeometries() ; ++i) {
+                for (size_t i = 0 ; i < mp.numGeometries() ; ++i)
+                {
                     ign::geometry::Polygon const& poly = mp.polygonN(i);
                     ign::geometry::Envelope bbox = poly.getEnvelope();
 
@@ -199,14 +195,16 @@ namespace app
                     } else {
                         epg::tools::geometry::PolygonSplitter splitter(poly);
 
-                        double currentX = bbox.xmin()+bboxThreshold;
-                        while( currentX < bbox.xmax()) {
+                        double currentX = bbox.xmin() + bboxThreshold;
+                        while( currentX < bbox.xmax())
+                        {
                             splitter.addCuttingGeometry(ign::geometry::LineString(ign::geometry::Point(currentX, bbox.ymin()), ign::geometry::Point(currentX, bbox.ymax())));
                             currentX += bboxThreshold;
                         }
 
                         double currentY = bbox.ymin()+bboxThreshold;
-                        while( currentY < bbox.ymax()) {
+                        while( currentY < bbox.ymax())
+                        {
                             splitter.addCuttingGeometry(ign::geometry::LineString(ign::geometry::Point(bbox.xmin(), currentY), ign::geometry::Point(bbox.xmax(), currentY)));
                             currentY += bboxThreshold;
                         }
@@ -214,10 +212,11 @@ namespace app
                         splitter.split(vPoly);
                     }
 
-                    for (size_t j = 0 ; j < vPoly.size() ; ++j) {
+                    for (size_t j = 0 ; j < vPoly.size() ; ++j)
+                    {
                         ign::feature::FeatureFilter filter("ST_INTERSECTS("+geomName+", ST_SetSRID(ST_GeomFromText('"+ vPoly[j].toString() +"'),3035))");
                         epg::tools::FilterTools::addAndConditions(filter, countryCodeContition);
-                        ign::feature::FeatureIteratorPtr itFeat = _fsSource->getFeatures(filter);
+                        ign::feature::FeatureIteratorPtr itFeat = ome2::feature::sql::NotDestroyedTools::GetFeatures(*_fsSource, filter);
                         while (itFeat->hasNext())
                         {
                             ign::feature::Feature feat = itFeat->next();

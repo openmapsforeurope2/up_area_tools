@@ -15,6 +15,7 @@
 #include <epg/tools/FilterTools.h>
 #include <epg/tools/geometry/getArea.h>
 #include <epg/tools/geometry/ToValidGeometry.h>
+#include <ome2/feature/sql/NotDestroyedTools.h>
 
 // IGN
 #include <ign/geometry/algorithm/SimplifyOpGeos.h>
@@ -87,12 +88,13 @@ namespace app
             params::ThemeParameters *themeParameters = params::ThemeParametersS::getInstance();
             std::string const borderCodeName = themeParameters->getValue(BORDER_CODE).toString();
             std::string tableName = _featureName;
-            std::string refTableName = _featureName + themeParameters->getValue(TABLE_REF_SUFFIX).toString();
+            std::string refTableName = _featureName + themeParameters->getValue(TABLE_RF_SUFFIX).toString();
             std::string upTableName = _featureName + themeParameters->getValue(TABLE_UP_SUFFIX).toString();
             std::string cdTableName = _featureName + themeParameters->getValue(TABLE_CD_SUFFIX).toString();
             std::string upAreaTableName = _featureName + themeParameters->getValue(TABLE_UP_AREA_SUFFIX).toString();
 
-            if ( !context->getDataBaseManager().tableExists(upAreaTableName) ) {
+            if ( !context->getDataBaseManager().tableExists(upAreaTableName) )
+            {
 				std::ostringstream ss;
 				ss << "CREATE TABLE " << upAreaTableName << "("
                     << geomName << " geometry(multipolygon, 3035),"
@@ -143,6 +145,7 @@ namespace app
             std::string const idRefName = themeParameters->getValue(ID_REF).toString();
             std::string const idUpName = themeParameters->getValue(ID_UP).toString();
             std::string const matchingAttrMatchName = themeParameters->getValue(MATCHING_ATTR_MATCH).toString();
+            std::string const geomMatchName = themeParameters->getValue(GEOM_MATCH).toString();
             std::string const distThreshold = themeParameters->getValue(CR_DIST_THRESHOLD).toString();
             double const bufSimplificationThreshold = themeParameters->getValue(CR_BUFFER_SIMPLIFICATION_THESHOLD).toDouble();
 
@@ -150,38 +153,36 @@ namespace app
             //load idUp and idRef
             std::set<std::string> sIdUp;
             std::set<std::string> sIdRef;
-            ign::feature::FeatureFilter cdFilter;
+            ign::feature::FeatureFilter cdFilter( "NOT " + matchingAttrMatchName + " OR NOT " + geomMatchName );
             ign::feature::FeatureIteratorPtr itCd = _fsCd->getFeatures(cdFilter);
             while (itCd->hasNext())
             {
                 ign::feature::Feature const& fCd = itCd->next();
                 ign::data::Variant const& idRef = fCd.getAttribute(idRefName);
                 ign::data::Variant const& idUp = fCd.getAttribute(idUpName);
-                ign::data::Variant const& matchingAttrMatch = fCd.getAttribute(matchingAttrMatchName);
-                /// DETECTION CHANGEMENT GEOMETRIQUE ??
 
-                if (idRef.isNull()) sIdUp.insert(idUp.toString());
-                else if (idUp.isNull()) sIdRef.insert(idRef.toString());
-                else if (!matchingAttrMatch.isNull() && !matchingAttrMatch.toBoolean()) {
-                    sIdUp.insert(idUp.toString());
-                    sIdRef.insert(idRef.toString());
-                }
+                if (!idRef.isNull()) sIdRef.insert(idRef.toString());
+                if (!idUp.isNull()) sIdUp.insert(idUp.toString());
             }
 
             ign::feature::FeatureFilter filterBorder(countryCodeName+" LIKE '%"+_countryCode+"%' AND ("+countryCodeName+" LIKE '%#%' OR "+boundaryTypeName+"='"+interBoundaryTypeValue+"')");
 
-            int numBorders = epg::sql::tools::numFeatures(*_fsBorder, filterBorder);
+            size_t numBorders = ome2::feature::sql::NotDestroyedTools::NumFeatures(*_fsBorder, filterBorder);
+
             size_t countBorder = 0;
             std::set<std::string> sTreatedProd;
             std::set<std::string> sTreatedRef;
             std::set<std::string> sTreatedUp;
-            ign::feature::FeatureIteratorPtr itBorder = _fsBorder->getFeatures(filterBorder);
+            ign::feature::FeatureIteratorPtr itBorder = ome2::feature::sql::NotDestroyedTools::GetFeatures(*_fsBorder, filterBorder);
             while (itBorder->hasNext())
             {
                 std::cout << "processing border [" << ++countBorder << "/" << numBorders << "]";
 
                 ign::feature::Feature const& fBorder = itBorder->next();
                 ign::geometry::Geometry const& geomBorder = fBorder.getGeometry();
+                //DEBUG
+                ign::geometry::LineString const& lls = geomBorder.asLineString();
+
                 std::string const& borderCode = fBorder.getAttribute(countryCodeName).toString();
 
                 ign::feature::FeatureFilter filter("ST_INTERSECTS("+geomName+", ST_SetSRID(ST_Buffer(ST_GeomFromText('"+ geomBorder.toString() +"'),"+distThreshold+"),3035))");
@@ -191,13 +192,15 @@ namespace app
                 _createAreas(filter, _fsRef, sIdRef, sTreatedRef, resultGeomPtr);
                 _createAreas(filter, _fsUp, sIdUp, sTreatedUp, resultGeomPtr);
 
-                if(resultGeomPtr && !resultGeomPtr->isEmpty()) {
+                if(resultGeomPtr && !resultGeomPtr->isEmpty())
+                {
                     ign::feature::Feature fArea = _fsUpArea->newFeature();
                     ign::geometry::GeometryPtr simplifiedGeomPtr(new ign::geometry::MultiPolygon());
 
                     //
                     ign::geometry::MultiPolygon & mp = resultGeomPtr->asMultiPolygon();
-                    for (size_t i = 0 ; i < mp.numGeometries() ; ++i) {
+                    for (size_t i = 0 ; i < mp.numGeometries() ; ++i)
+                    {
                         ign::geometry::Polygon & poly = mp.polygonN(i);
 
                         // if ( !poly.intersects(ign::geometry::Point(4024264.5883254, 2964606.0199504))) continue;
@@ -211,7 +214,8 @@ namespace app
 
                         simplifiedGeomPtr.reset(simplifiedGeomPtr->Union(polyExt));
 
-                        for( int j = poly.numInteriorRing()-1 ; j >= 0 ; --j ) {
+                        for( int j = poly.numInteriorRing()-1 ; j >= 0 ; --j ) 
+                        {
                             double area = epg::tools::geometry::getArea(poly.interiorRingN(j));
                             if( std::abs(area) < 10000 )
                                 poly.removeInteriorRingN(j);
@@ -257,10 +261,10 @@ namespace app
             params::ThemeParameters *themeParameters = params::ThemeParametersS::getInstance();
             double const distBuffer = themeParameters->getValue(CR_DIST_BUFFER).toDouble();
 
-            int nFeats = epg::sql::tools::numFeatures(*fs, filter);
+            size_t nFeats = ome2::feature::sql::NotDestroyedTools::NumFeatures(*fs, filter);
             boost::progress_display display(nFeats, std::cout, "[ creating areas % complete ]\n");
 
-            ign::feature::FeatureIteratorPtr itFeat = fs->getFeatures(filter);
+            ign::feature::FeatureIteratorPtr itFeat = ome2::feature::sql::NotDestroyedTools::GetFeatures(*fs, filter);
             while (itFeat->hasNext())
             {
                 ++display;

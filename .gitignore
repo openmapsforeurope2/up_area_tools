@@ -1,7 +1,8 @@
 bin
-build-unix
+Debug
+Release
 log.txt
-log
+log*
 gmon.out
 core
 config/db_conf*

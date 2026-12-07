@@ -12,7 +12,6 @@
 #include <ome2/utils/setTableName.h>
 
 //APP
-#include <app/detail/schema.h>
 #include <app/params/ThemeParameters.h>
 #include <app/calcul/RemoveOutOfUpAreaOp.h>
 #include <app/calcul/UpAreaCreationOp.h>
@@ -26,14 +25,6 @@ int main(int argc, char *argv[])
 {
     const std::string creationOp = "create";
     const std::string extractionOp = "extract";
-    const std::string themeIb = "ib";
-    const std::string themeAu = "au";
-    const std::string themeHy = "hy";
-    const std::string themeTn = "tn";
-    const std::string schemaProd = "prod";
-    const std::string schemaRef = "ref";
-    const std::string schemaUp = "up";
-    const std::string schemaWork = "work";
 
     // ign::geometry::PrecisionModel::SetDefaultPrecisionModel(ign::geometry::PrecisionModel(ign::geometry::PrecisionModel::FIXED, 1.0e5, 1.0e7) );
     epg::Context* context = epg::ContextS::getInstance();
@@ -44,9 +35,8 @@ int main(int argc, char *argv[])
     std::string     neighborCountryCode = "";
 	std::string     operation = "";
 	std::string     theme = "";
-	std::string     feature = "";
-	std::string     from = schemaProd;
-	std::string     to = schemaWork;
+	std::string     table = "";
+    bool            extractFromRef = false;
 	bool            withIds = true;
 	bool            reset = true;
 	bool            verbose = true;
@@ -56,12 +46,10 @@ int main(int argc, char *argv[])
         ("help", "produce help message")
         ("c" , po::value< std::string >(&epgParametersFile)     , "conf file" )
         ("T" , po::value< std::string >(&theme)                 , "theme" )
-        ("f" , po::value< std::string >(&feature)               , "feature" )
-        ("cc" , po::value< std::string >(&countryCode)          , "country code" )
+        ("t" , po::value< std::string >(&table)                 , "table" )
         ("ncc" , po::value< std::string >(&neighborCountryCode) , "neighbor country code" )
         ("op" , po::value< std::string >(&operation)            , "operation" )
-        ("from", po::value< std::string >(&from)                , "origin" )
-        ("to", po::value< std::string >(&to)                    , "destination" )
+        ("ref", "extract to reference table" )
         ("no_reset", "do not empty target table before to fill it" )
         ("without_ids", "do not fill de _ids table" )
     ;
@@ -75,29 +63,36 @@ int main(int argc, char *argv[])
     int returnValue = 0;
     try{
 
+         po::parsed_options parsed = po::command_line_parser(argc, argv)
+                                    .options(desc)
+                                    .allow_unregistered()
+                                    .run();
+
         po::variables_map vm;
-        int style = po::command_line_style::default_style & ~po::command_line_style::allow_guessing;
-        po::store( po::parse_command_line( argc, argv, desc, style ), vm );
-        po::notify( vm );    
+
+        po::store( parsed, vm );
+        po::notify( vm );
 
         if ( vm.count( "help" ) ) {
             std::cout << desc << std::endl;
             return 1;
         }
+        
+        // Récupérer les arguments libres (non reconnus)
+        std::vector<std::string> countries = po::collect_unrecognized(parsed.options, po::include_positional);
 
-        if( theme != themeIb && theme != themeAu && theme != themeHy && theme != themeTn )
-            IGN_THROW_EXCEPTION("unknown theme "+theme);
-        if( feature == "" )
-            IGN_THROW_EXCEPTION("feature name not defined");
+        if ( countries.size() != 1 ) {
+            std::string mError = "specify one and only one country code";
+            IGN_THROW_EXCEPTION(mError);
+        }
+        countryCode = countries.front();
+        
+        if( table == "" )
+            IGN_THROW_EXCEPTION("table name not defined");
         if( operation != creationOp && operation != extractionOp )
             IGN_THROW_EXCEPTION("unknown operation "+operation);
-        if( countryCode == "" )
-            IGN_THROW_EXCEPTION("missing country code");
-        if( from != schemaProd && from != schemaRef && from != schemaUp && from != schemaWork )
-            IGN_THROW_EXCEPTION("unknown 'from' schema "+from);
-        if( to != schemaProd && to != schemaRef && to != schemaUp && to != schemaWork )
-            IGN_THROW_EXCEPTION("unknown 'to' schema "+to);
 
+        extractFromRef = vm.count( "ref" );
         reset = !vm.count( "no_reset" );
         withIds = !vm.count( "without_ids" );
 
@@ -121,6 +116,11 @@ int main(int argc, char *argv[])
         //repertoire de travail
         context->setLogDirectory( logDirectory );
 
+        //epg logger
+        epg::log::EpgLogger* logger = epg::log::EpgLoggerS::getInstance();
+        // logger->setProdOfstream( logDirectory+"/au_merging.log" );
+        logger->setDevOfstream( context->getLogDirectory()+"/up_area_tools.log" );
+
 		//theme parameters
 		themeParametersFile = context->getConfigParameters().getValue(THEME_PARAMETER_FILE).toString();
 		app::params::ThemeParameters* themeParameters = app::params::ThemeParametersS::getInstance();
@@ -129,38 +129,31 @@ int main(int argc, char *argv[])
         //info de connection db
         context->loadEpgParameters( themeParameters->getValue(DB_CONF_FILE).toString() );
 
-        //epg logger
-        epg::log::EpgLogger* logger = epg::log::EpgLoggerS::getInstance();
-        // logger->setProdOfstream( logDirectory+"/au_merging.log" );
-        logger->setDevOfstream( context->getLogDirectory()+"/up_area_tools.log" );
-
         //shape logger
         epg::log::ShapeLogger* shapeLogger = epg::log::ShapeLoggerS::getInstance();
-	    // shapeLogger->setDataDirectory( context->getLogDirectory()+"/shape" );
+	    shapeLogger->setDataDirectory( context->getLogDirectory()+"/shape" );
+
+        //--
+        std::string suffixSource = extractFromRef ? themeParameters->getValue(TABLE_RF_SUFFIX).toString() : "";
+        themeParameters->setParameter(TABLE_SOURCE_SUFFIX, ign::data::String(suffixSource));
 
         //set BDD search path
-        context->getDataBaseManager().setSearchPath(themeParameters->getValue(WK_SCHEMA).toString());
-        context->getDataBaseManager().addSchemaToSearchPath(themeParameters->getValue(UP_SCHEMA).toString());
-        context->getDataBaseManager().addSchemaToSearchPath(themeParameters->getValue(REF_SCHEMA).toString());
+        context->getDataBaseManager().setSearchPath(themeParameters->getValue(SCHEMA_WK).toString()); /*confirmer la creation de la table _up_area dans le schema WORK*/
+        std::string schemaSource = extractFromRef ? themeParameters->getValue(SCHEMA_RF).toString() : themeParameters->getValue(SCHEMA_TH).toString();
+        context->getDataBaseManager().addSchemaToSearchPath(schemaSource);
         ome2::utils::setTableName<epg::params::EpgParametersS>(TARGET_BOUNDARY_TABLE);
-        context->getDataBaseManager().addSchemaToSearchPath(themeParameters->getValue(THEME_SCHEMA).toString());
-
-        detail::SCHEMA sourceSchema = from == schemaProd ? detail::PROD : from == schemaRef ? detail::REF : from == schemaUp ? detail::UP : from == schemaWork ? detail::WORK : detail::PROD;
-        detail::SCHEMA targetSchema = to == schemaProd ? detail::PROD : to == schemaRef ? detail::REF : to == schemaUp ? detail::UP : to == schemaWork ? detail::WORK : detail::PROD;
 
 		logger->log(epg::log::INFO, "[START UP AREA TOOLS PROCESS ] " + epg::tools::TimeTools::getTime());
         
         //lancement du traitement
         if(operation == creationOp) {
-            app::calcul::UpAreaCreationOp::Compute(feature, countryCode, verbose);
+            app::calcul::UpAreaCreationOp::Compute(table, countryCode, verbose);
         }
         else if(operation == extractionOp) {
             app::calcul::UpAreaExtractionOp::Compute(
-                feature,
+                table,
                 countryCode,
                 neighborCountryCode,
-                sourceSchema,
-                targetSchema,
                 withIds,
                 reset,
                 verbose
@@ -190,6 +183,7 @@ int main(int argc, char *argv[])
     epg::ContextS::kill();
     epg::log::EpgLoggerS::kill();
     epg::log::ShapeLoggerS::kill();
+    epg::params::EpgParametersS::kill();
     app::params::ThemeParametersS::kill();
     
     logFile.close();

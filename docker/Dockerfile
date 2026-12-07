@@ -1,22 +1,46 @@
-FROM libepg
+# =========================
+# STAGE 1 : BUILD
+# =========================
+FROM libepg AS build
 
-ARG GIT_BRANCH
-ARG NB_PROC
+RUN apt-get update -y \
+ && apt-get -y install git \
+                       g++ \
+                       gcc \ 
+                       cmake \
+                       make \
+                       pax-utils \
+ && rm -rf /var/lib/apt/lists/*
 
 ENV APP_DIR_SRC=/usr/local/src/up_area_tools/                                              
 
-WORKDIR $APP_DIR_SRC/../
-
-COPY . $APP_DIR_SRC
-
 WORKDIR $APP_DIR_SRC
 
-RUN ls
+COPY . .
 
-RUN git checkout $GIT_BRANCH
+ENV CONFIG=Release
+RUN ./build-unix.sh
 
-RUN mkdir build-unix-release
-RUN cd build-unix-release && cmake .. -DCMAKE_INSTALL_PREFIX=$APP_DIR_SRC -DCMAKE_BUILD_TYPE=Release && make -j$NB_PROC install
-RUN rm -r build-unix-release
+RUN mkdir -p /deps \
+ && lddtree -l /usr/local/src/up_area_tools/bin/up_area_tools \
+ | grep '^/' \
+ | xargs -I{} cp -v {} /deps
 
-ENV PATH=$PATH:$APP_DIR_SRC/bin
+# =========================
+# STAGE 2
+# =========================
+FROM ubuntu:24.04
+
+# RUN apt-get update -y \
+#  && apt-get -y install valgrind
+
+ENV APP_DIR_SRC=/usr/local/src/up_area_tools/
+
+COPY --from=build $APP_DIR_SRC/bin    $APP_DIR_SRC/bin
+COPY --from=build $APP_DIR_SRC/config $APP_DIR_SRC/config
+COPY --from=build /deps               $APP_DIR_SRC/deps
+
+ENV LD_LIBRARY_PATH=$APP_DIR_SRC/deps \
+    PATH=$PATH:$APP_DIR_SRC/bin
+
+WORKDIR $APP_DIR_SRC

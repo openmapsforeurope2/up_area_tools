@@ -16,16 +16,17 @@ namespace params{
 	ThemeParameters::ThemeParameters()
 	{
 		_initParameter( DB_CONF_FILE, "DB_CONF_FILE");
-		_initParameter( THEME_SCHEMA, "THEME_SCHEMA");
-		_initParameter( REF_SCHEMA, "REF_SCHEMA");
-		_initParameter( UP_SCHEMA, "UP_SCHEMA");
-		_initParameter( WK_SCHEMA, "WK_SCHEMA");
-		_initParameter( TABLE_REF_SUFFIX, "TABLE_REF_SUFFIX");
+		_initParameter( SCHEMA_RF, "SCHEMA_RF");
+		_initParameter( SCHEMA_UP, "SCHEMA_UP");
+		_initParameter( SCHEMA_WK, "SCHEMA_WK");
+		_initParameter( SCHEMA_TH, "SCHEMA_TH");
+		_initParameter( TABLE_RF_SUFFIX, "TABLE_RF_SUFFIX");
 		_initParameter( TABLE_UP_SUFFIX, "TABLE_UP_SUFFIX");
 		_initParameter( TABLE_CD_SUFFIX, "TABLE_CD_SUFFIX");
 		_initParameter( TABLE_WK_SUFFIX, "TABLE_WK_SUFFIX");
 		_initParameter( TABLE_WK_IDS_SUFFIX, "TABLE_WK_IDS_SUFFIX");
 		_initParameter( TABLE_UP_AREA_SUFFIX, "TABLE_UP_AREA_SUFFIX");
+		_initParameter( TABLE_SOURCE_SUFFIX, "TABLE_SOURCE_SUFFIX");
 		_initParameter( ID_REF, "ID_REF");
 		_initParameter( ID_UP, "ID_UP");
 		_initParameter( GEOM_MATCH, "GEOM_MATCH");
